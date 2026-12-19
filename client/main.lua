@@ -103,7 +103,27 @@ local function openAttachments(weapon)
     ui.openMenu({ title = lib.locale('weapon_attachments.title', weapon.label), rows = rows })
 end
 
-local shopOpen = false
+---@type table<string, fun(): MenuOptions?>
+local catalogs = {}
+---@type string?
+local shopOpen
+
+---@param mode string
+---@param catalog fun(): MenuOptions?
+function shop.registerMenu(mode, catalog)
+    catalogs[mode] = catalog
+end
+
+---@param options MenuOptions
+local function show(options)
+    shopOpen = lib.cache.game.mode
+    local close = options.onClose
+    options.onClose = function()
+        shopOpen = nil
+        if close then close() end
+    end
+    ui.openMenu(options)
+end
 
 local function openShop()
     ---@type MenuRow[]
@@ -131,17 +151,19 @@ local function openShop()
     end
     rows[#rows + 1] = { label = lib.locale('weapon_shop.close'), select = ui.closeMenu }
 
-    shopOpen = true
-    ui.openMenu({
+    show({
         title = lib.locale('weapon_shop.title'),
         rows = rows,
-        onClose = function() shopOpen = false end,
     })
 end
 
 local function toggleMenu()
     if ui.isMenuOpen() then
         ui.closeMenu()
+    elseif lib.cache.game and catalogs[lib.cache.game.mode] then
+        ---@type MenuOptions?
+        local options = catalogs[lib.cache.game.mode]()
+        if options then show(options) else ui.feed(lib.locale('weapon_shop.unavailable')) end
     elseif shop.isAvailable() then
         openShop()
     else
@@ -149,8 +171,10 @@ local function toggleMenu()
     end
 end
 
-lib.onCache('game', function()
-    if shopOpen and not shop.isAvailable() then
+lib.onCache('game', function(game)
+    if not shopOpen then return end
+    if not game or shopOpen ~= game.mode or game.state ~= 'running'
+    or (not catalogs[shopOpen] and not shop.isAvailable()) then
         ui.closeMenu()
     end
 end)
