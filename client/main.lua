@@ -68,10 +68,11 @@ local function attachmentRow(weaponHash, attachmentType, choices)
         value = function()
             local current = equipped()
             for i = 1, #choices do
-                if choices[i].hash == current then return choices[i].label .. '  >' end
+                if choices[i].hash == current then return choices[i].label end
             end
-            return lib.locale('weapon_attachments.none') .. '  >'
+            return lib.locale('weapon_attachments.none')
         end,
+        submenu = true,
         select = openChoices,
     }
 end
@@ -134,6 +135,7 @@ local function openShop()
         local hasAttachments = next(shop.attachmentsOf(weapon.hash)) ~= nil
         rows[i] = {
             label = weapon.label,
+            submenu = function() return hasAttachments and not not shop.owned(weapon.hash) end,
             value = function()
                 return shop.owned(weapon.hash) and lib.locale('weapon_shop.owned') or priceText(weapon.price)
             end,
